@@ -1513,6 +1513,15 @@ static void save_bmp(const char *path) {
 static void video_update(float dt);
 static void frame(float dt) {
     static float shot_cam[6] = {0, 0, 0, 0, 0, 90}; static int shot_cam_on;      // cam:x,y,z,yaw,pitch[,fov]
+    // poster:x,z,h,yaw,pitch,roll,dist,az,el,fov,lead,streaks,title - store art: the drone (h m above the ground, nose
+    // pitched down by pitch, banked by roll) seen from dist m away (az: around from behind, el: up), the view aimed
+    // lead m ahead of it; streaks = number of wind streaks; title 1 = the game's name on top
+    static float pp[13]; static int poster_on;
+    if (shot_mode && !poster_on && !strncmp(shot_scene, "poster:", 7)) {
+        pp[6] = 1.2f; pp[9] = 60; pp[11] = 60;
+        sscanf(shot_scene + 7, "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", &pp[0], &pp[1], &pp[2], &pp[3], &pp[4], &pp[5], &pp[6], &pp[7], &pp[8], &pp[9], &pp[10], &pp[11], &pp[12]);
+        poster_on = 1;
+    }
     if (shot_mode && !shot_cam_on && !strncmp(shot_scene, "cam:", 4)) { sscanf(shot_scene + 4, "%f,%f,%f,%f,%f,%f", &shot_cam[0], &shot_cam[1], &shot_cam[2], &shot_cam[3], &shot_cam[4], &shot_cam[5]); shot_cam_on = 1; }
     cam.fovh = fov_h((float)cfg[C_FOV]);
     int show_drone = 0;
@@ -1544,6 +1553,19 @@ static void frame(float dt) {
         cam_look(&cam, v3(ox + cosf(a) * 130, oy + 38 + 10 * sinf(a * 1.7f), oz + sinf(a) * 130), v3(ox, oy + 6, oz));
         cam.fovh = fov_h(80);
     }
+    if (poster_on && state == S_FLY) {
+        Quat qy = q_axis(v3(0, 1, 0), pp[3] * DEG);
+        sim.q = q_mul(q_mul(qy, q_axis(v3(1, 0, 0), -pp[4] * DEG)), q_axis(v3(0, 0, 1), -pp[5] * DEG));
+        sim.pos = v3(pp[0], gy(&W, pp[0], pp[1]) + pp[2], pp[1]);
+        for (int k = 0; k < 4; k++) sim.n[k] = 0.8f;
+        V3 fh = q_rot(qy, v3(0, 0, -1)), rh = q_rot(qy, v3(1, 0, 0));
+        float az = pp[7] * DEG, el = pp[8] * DEG;
+        V3 back = v3add(v3mul(fh, -cosf(az)), v3mul(rh, sinf(az)));
+        V3 eye = v3add(sim.pos, v3add(v3mul(back, pp[6] * cosf(el)), v3(0, pp[6] * sinf(el), 0)));
+        cam_look(&cam, eye, v3add(sim.pos, v3mul(fh, pp[10])));
+        cam.fovh = fov_h(pp[9]);
+        show_drone = 1;
+    }
     if (shot_cam_on) {
         Quat q = q_mul(q_axis(v3(0, 1, 0), shot_cam[3] * DEG), q_axis(v3(1, 0, 0), shot_cam[4] * DEG));
         cam.pos = v3(shot_cam[0], shot_cam[1], shot_cam[2]);
@@ -1553,7 +1575,43 @@ static void frame(float dt) {
     target_3d();
     render_world(show_drone);
     target_screen();
-    if (!shot_cam_on) {
+    if (poster_on) {                             // wind streaks flowing past the drone, and the title
+        float fpx = (SW * 0.5f) / tanf(cam.fovh * 0.5f);
+        V3 v = q_rot(q_axis(v3(0, 1, 0), pp[3] * DEG), v3(0, -0.09f, -1));   // the way it flies: level, a little down
+        v = v3norm(v);
+        unsigned s = 12345;
+#define RND() ((s = s * 1103515245u + 12345u) >> 8 & 0xffff) / 65535.0f
+        for (int i = 0; i < (int)pp[11]; i++) {
+            float rx = RND(), ry = RND(), rz = RND();      // around the drone in its flight frame, mostly ahead of the camera
+            V3 vr = v3norm(v3cross(v, v3(0, 1, 0))), vu = v3cross(vr, v);
+            V3 a = v3add(sim.pos, v3add(v3mul(v, -1.0f + 7.0f * rz), v3add(v3mul(vr, (rx - 0.5f) * 6), v3mul(vu, (ry - 0.5f) * 4))));
+            float len = 2.0f + 4 * RND();
+            V3 b = v3sub(a, v3mul(v, len));
+            float p[2][3]; V3 e[2] = {a, b};
+            for (int k = 0; k < 2; k++) {
+                V3 rel = v3sub(e[k], cam.pos);
+                float z = -v3dot(rel, cam.b);
+                p[k][0] = SW * 0.5f + v3dot(rel, cam.r) / fmaxf(z, 0.05f) * fpx;
+                p[k][1] = SH * 0.5f - v3dot(rel, cam.u) / fmaxf(z, 0.05f) * fpx;
+                p[k][2] = z;
+            }
+            if (p[0][2] < 0.3f || p[1][2] < 0.3f) continue;
+            float dd = v3len(v3sub(a, sim.pos));
+            if (dd < 0.45f) continue;                 // not through the drone itself
+            int al = (int)(90 + 110 * RND());
+            float w = clampf(5.0f / p[0][2], 1.0f, 4.0f);
+            for (int k = 0; k < 6; k++) {          // fading tail
+                float t0 = k / 6.0f, t1 = (k + 1) / 6.0f;
+                h_line(p[0][0] + (p[1][0] - p[0][0]) * t0, p[0][1] + (p[1][1] - p[0][1]) * t0,
+                       p[0][0] + (p[1][0] - p[0][0]) * t1, p[0][1] + (p[1][1] - p[0][1]) * t1, w, RGBA(255, 255, 255, al * (6 - k) / 6));
+            }
+        }
+#undef RND
+        if (pp[12] > 0) {
+            h_text(SW / 2, 24, 2, 1.3f, WHITE, 1, "FPV DRONE SIM");
+        }
+    }
+    if (!shot_cam_on && !poster_on) {
         if (state == S_FLY) hud_fly();
         if (state == S_FLY && paused) h_rect(0, 0, SW, SH, RGBA(0, 0, 0, 110));
         box_begin();
@@ -1647,6 +1705,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(shot_scene, "help")) state = S_HELP;
         else if (!strcmp(shot_scene, "free")) { start_flight(-1); on_button(B_A); }
         else if (!strcmp(shot_scene, "chase")) { start_flight(-1); on_button(B_A); cam_mode = 1; }
+        else if (!strncmp(shot_scene, "poster:", 7)) { start_flight(-1); paused = 1; }
         else if (!strncmp(shot_scene, "race", 4)) { start_flight(atoi(shot_scene + 4) % TRACK_COUNT); on_button(B_A); count_t = 0.05f; }
         else if (!strncmp(shot_scene, "level", 5)) { start_level(atoi(shot_scene + 5) - 1); on_button(B_A); count_t = 0.05f; }
         else if (!strcmp(shot_scene, "pause")) { start_flight(-1); paused = 1; }

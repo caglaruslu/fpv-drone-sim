@@ -123,7 +123,9 @@ Settings and best times: `$XDG_DATA_HOME/fpv/config.txt`, else `~/.local/share/f
 
 Debug screenshot (add `--res WxH` to draw to an offscreen screen of that size, to check other screen sizes):
 `fpv-bin --shot /tmp/a.bmp 140 <scene>` with scene = `menu`, `free`, `chase`, `race0..2`, `settings`,
-`help`, `pause` or `cam:x,y,z,yaw,pitch[,fov]`. It also prints the triangles, draw calls and
+`help`, `pause`, `cam:x,y,z,yaw,pitch[,fov]` or `poster:x,z,h,yaw,pitch,roll,dist,az,el,fov,lead,streaks,title`
+(the drone up close with wind streaks, for store art; the PortMaster cover is
+`m0:poster:240,-374,60,190,30,-20,0.75,18,14,55,0.6,170,1`). It also prints the triangles, draw calls and
 milliseconds of that frame. `fpv-bin --perf` looks around from a grid of points over the whole map
 (1944 views at 140°) and prints the slowest ones.
 
