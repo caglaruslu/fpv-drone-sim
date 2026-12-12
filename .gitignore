@@ -1,0 +1,9 @@
+# build outputs
+fpv-bin
+fpv-bin.new
+*.aarch64
+portmaster/*.zip
+log.txt
+conf/
+# work in progress
+tools/*.wip.c

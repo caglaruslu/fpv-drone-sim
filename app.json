@@ -1,0 +1,9 @@
+{
+  "id": "fpv",
+  "name": "FPV Drone Sim",
+  "description": "FPV drone simulator with real quad physics (acro/rate mode, Betaflight-style rates, motor lag, prop wash, battery sag). Free flight and three race tracks. Left stick = throttle/yaw, right stick = pitch/roll.",
+  "entry": "launch.sh",
+  "image": "icon.png",
+  "apt": [],
+  "memory_mb": 60
+}
