@@ -4,7 +4,7 @@ An original FPV quadcopter simulator for retro Linux handhelds (made on an R36S)
 runs at the R36S screen's full 78 fps on its Mali-G31, uses about 80 MB of RAM, and works at any screen size.
 The flight model is a real rigid-body quad simulation stepped at 1000 Hz, not an arcade approximation.
 
-![screenshot](portmaster/fpvsim/screenshot.jpg)
+![gameplay](media/gameplay.gif)
 
 ## Install
 
