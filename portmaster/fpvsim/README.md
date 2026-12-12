@@ -1,6 +1,6 @@
 ## Notes
 
-An original FPV drone simulator written for handhelds (C, SDL2, OpenGL ES 3). A real 1000 Hz
+An original FPV drone simulator by [caglaruslu](https://github.com/caglaruslu/fpv-drone-sim), written for handhelds (C, SDL2, OpenGL ES 3). A real 1000 Hz
 rigid-body quadcopter model: Betaflight "Actual" rates, PID with airmode, motor lag, prop wash,
 windmilling props in dives, ground effect and battery sag. Four maps (Outskirts, National Park,
 Japan, Asylum at night), a 30-level campaign, races with best times, and free flight.
@@ -29,11 +29,13 @@ Settings and best times are kept in `fpvsim/conf/fpv/config.txt`.
 
 ## Compile
 
-On an aarch64 Linux device or chroot with gcc and the SDL2 development headers:
+Source: https://github.com/caglaruslu/fpv-drone-sim (MIT). Built on the device against Debian 10 glibc
+(2.27 symbols) with `portmaster/build-portable.sh`:
 
-```bash
-gcc -O2 -std=gnu11 -o fpvsim.aarch64 src/main.c src/sim.c src/world.c src/textures.c src/maps.c src/map_*.c \
-    $(sdl2-config --cflags --libs) -lm
+```sh
+git clone https://github.com/caglaruslu/fpv-drone-sim.git
+cd fpv-drone-sim
+bash portmaster/build-portable.sh src fpvsim.aarch64
 ```
 
-OpenGL ES is loaded at run time through SDL, so the binary does not link to a GLES library.
+OpenGL ES is loaded at run time through SDL, so the binary links only to libSDL2, libm and libc.
